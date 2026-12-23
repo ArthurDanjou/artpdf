@@ -11,7 +11,7 @@ BentoPDF is a privacy-first, fully client-side PDF toolkit. This repo contains o
 The `.github/workflows/deploy.yml` workflow runs daily at 06:00 UTC (and manually via `workflow_dispatch`):
 
 1. Checks out this repo (`self`) for the deploy configuration.
-2. Checks out `alam00000/bentopdf@main` into `upstream/` — always fresh, so upstream updates never overwrite anything here.
+2. Resolves the latest published release of `alam00000/bentopdf` (`releases/latest`) — or the explicit `ref` input (tag or commit) on manual dispatch, e.g. to roll back — and checks it out into `upstream/`. The resolved commit SHA is recorded in the run summary.
 3. `scripts/select-languages.mjs` trims the UI languages (`LANGUAGES`, default `"en fr"`).
 4. Builds with `VITE_USE_CDN=true` (large WASM modules load from jsDelivr CDN with local fallback), `VITE_DEFAULT_LANGUAGE=fr`, and `SIMPLE_MODE=true` (homepage reduced to the tools grid, no marketing pages).
 5. `scripts/prune-large-assets.mjs` drops files over 25 MiB from `dist` (per-file Cloudflare limit; the CDN covers them online).
@@ -37,13 +37,14 @@ Repo → Settings → Secrets and variables → Actions → New repository secre
 
 Repo → Actions → Deploy BentoPDF to Cloudflare Worker → Run workflow. The build takes several minutes (large Vite project). Your instance will be live at `https://artpdf.<your-account>.workers.dev`.
 
-Subsequent deploys run automatically every day.
+Subsequent deploys run automatically every day. To deploy a specific tag or commit (e.g. roll back to a previous release), run the workflow manually with the `ref` input.
 
 ## Configuration
 
 | Setting | Where | Default | Effect |
 | --- | --- | --- | --- |
 | `LANGUAGES` | top of `deploy.yml` | `"en fr"` | UI languages included in the build. Upstream ships ~22; trimming shrinks `dist` and build time. `"en"` is always kept (fallback). Fails loudly if upstream restructures its i18n files. |
+| Upstream ref | `workflow_dispatch` input `ref` | latest release | Empty deploys the latest GitHub release tag of `alam00000/bentopdf`. Set a tag or commit SHA to pin or roll back. |
 | Custom domain | `wrangler.jsonc` | — | Add a `routes` entry, e.g. `{ "pattern": "pdf.example.com/*", "zone_name": "example.com" }` |
 | Worker name | `wrangler.jsonc` → `name` | `"artpdf"` | Also sets the `artpdf.<account>.workers.dev` subdomain |
 

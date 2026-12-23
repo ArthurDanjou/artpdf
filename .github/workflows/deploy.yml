@@ -4,6 +4,11 @@ on:
   schedule:
     - cron: "0 6 * * *"
   workflow_dispatch:
+    inputs:
+      ref:
+        description: "Tag or commit of alam00000/bentopdf to deploy (empty = latest release)"
+        required: false
+        default: ""
 
 # Langues UI incluses dans le build (separees par des espaces).
 # "en" est toujours inclus (fallback). Re-applique a chaque run
@@ -28,12 +33,41 @@ jobs:
         with:
           path: self
 
-      # Code source upstream, toujours a jour a chaque run.
+      # Resolve the upstream release to deploy: latest published release by
+      # default (or the explicit ref from manual dispatch, e.g. for rollback).
+      - name: Resolve upstream release
+        id: upstream
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REQUESTED_REF: ${{ inputs.ref }}
+        run: |
+          if [ -n "$REQUESTED_REF" ]; then
+            ref="$REQUESTED_REF"
+          else
+            ref=$(gh api repos/alam00000/bentopdf/releases/latest --jq .tag_name)
+          fi
+          echo "ref=$ref" >> "$GITHUB_OUTPUT"
+
+      # Code source upstream (release tag), checkout frais a chaque run.
       - uses: actions/checkout@v7
         with:
           repository: alam00000/bentopdf
-          ref: main
+          ref: ${{ steps.upstream.outputs.ref }}
           path: upstream
+
+      - name: Record upstream version
+        working-directory: upstream
+        run: |
+          sha=$(git rev-parse HEAD)
+          short=$(git rev-parse --short HEAD)
+          echo "upstream_sha=$sha" >> "$GITHUB_ENV"
+          echo "upstream_short=$short" >> "$GITHUB_ENV"
+          {
+            echo "### Upstream BentoPDF"
+            echo ""
+            echo "- Ref: \`${{ steps.upstream.outputs.ref }}\`"
+            echo "- Commit: [\`$short\`](https://github.com/alam00000/bentopdf/commit/$sha)"
+          } >> "$GITHUB_STEP_SUMMARY"
 
       - uses: actions/setup-node@v7
         with:
